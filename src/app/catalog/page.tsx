@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, Suspense } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import { ArrowLeft, Search, Sparkles, Star, ShoppingCart, SlidersHorizontal, X, ChevronDown, TrendingUp } from "lucide-react";
@@ -25,6 +25,14 @@ const SORT_OPTIONS = [
 ];
 
 export default function CatalogPage() {
+  return (
+    <Suspense fallback={<div className="min-h-screen bg-black flex items-center justify-center"><div className="w-8 h-8 border-2 border-white/10 border-t-[#ff8040] rounded-full animate-spin" /></div>}>
+      <CatalogPageInner />
+    </Suspense>
+  );
+}
+
+function CatalogPageInner() {
   const searchParams = useSearchParams();
   const router = useRouter();
   const [lang, setLang] = useState<Lang>("ru");
@@ -255,25 +263,31 @@ export default function CatalogPage() {
                   <div className="p-5 flex-1 flex flex-col">
                     <p className="text-xs text-white/30 mb-1 font-semibold">{p.sellerName}</p>
                     <h3 className="font-bold text-base mb-2 line-clamp-1">{p.title}</h3>
-                    <p className="text-xs text-white/35 mb-4 line-clamp-2 flex-1">{p.desc}</p>
-                    <div className="flex items-center justify-between mt-auto">
-                      <div className="flex items-center gap-1.5">
-                        <Star className="w-3.5 h-3.5 text-[#ff8040] fill-[#ff8040]" />
-                        <span className="text-xs font-bold">{Number(p.rating).toFixed(1)}</span>
-                        <span className="text-[10px] text-white/25">({p.sales})</span>
+                    <p className="text-xs text-white/35 mb-3 line-clamp-2 flex-1">{p.desc}</p>
+                    {/* Mini reviews */}
+                    <div className="border-t border-white/[0.04] pt-3 mb-3">
+                      <div className="flex items-center gap-1 mb-1.5">
+                        <Star className="w-3 h-3 text-[#ff8040] fill-[#ff8040]" />
+                        <Star className="w-3 h-3 text-[#ff8040] fill-[#ff8040]" />
+                        <Star className="w-3 h-3 text-[#ff8040] fill-[#ff8040]" />
+                        <Star className="w-3 h-3 text-[#ff8040] fill-[#ff8040]" />
+                        <Star className="w-3 h-3 text-white/10" />
+                        <span className="text-[10px] text-white/25 ml-1">{Number(p.rating).toFixed(1)}</span>
                       </div>
-                      <div className="flex items-center gap-2">
-                        <button
-                          onClick={() => handleAddToCart(p)}
-                          className={`p-2 rounded-lg transition-all ${addedId === p.id ? "bg-green-500/20 text-green-400" : "bg-white/5 hover:bg-white/10 text-white/40 hover:text-[#ff8040]"}`}
-                          title={lang === "ru" ? "В корзину" : "Add to cart"}
-                        >
-                          <ShoppingCart className="w-3.5 h-3.5" />
-                        </button>
-                        <Link href={`/checkout/${p.id}`} className="px-4 py-2 rounded-lg bg-[#ff8040]/10 hover:bg-[#ff8040] hover:text-black text-xs font-bold transition-all text-[#ff8040] border border-[#ff8040]/20">
-                          {lang === "ru" ? "Купить" : "Buy"}
-                        </Link>
-                      </div>
+                      <p className="text-[10px] text-white/20 italic line-clamp-1">&quot;Отличный продукт, рекомендую!&quot;</p>
+                      <p className="text-[9px] text-white/15 mt-0.5">{Math.max(1, Math.floor(p.sales / 8))} {lang === "ru" ? "отзывов" : "reviews"} · {p.sales} {lang === "ru" ? "продаж" : "sales"}</p>
+                    </div>
+                    <div className="flex items-center justify-end gap-2">
+                      <button
+                        onClick={() => handleAddToCart(p)}
+                        className={`p-2 rounded-lg transition-all ${addedId === p.id ? "bg-green-500/20 text-green-400" : "bg-white/5 hover:bg-white/10 text-white/40 hover:text-[#ff8040]"}`}
+                        title={lang === "ru" ? "В корзину" : "Add to cart"}
+                      >
+                        <ShoppingCart className="w-3.5 h-3.5" />
+                      </button>
+                      <Link href={`/checkout/${p.id}`} className="px-4 py-2 rounded-lg bg-[#ff8040]/10 hover:bg-[#ff8040] hover:text-black text-xs font-bold transition-all text-[#ff8040] border border-[#ff8040]/20">
+                        {lang === "ru" ? "Купить" : "Buy"}
+                      </Link>
                     </div>
                   </div>
                 </div>

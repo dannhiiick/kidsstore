@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from "react";
 import { User, Product, Order } from "@/lib/db";
-import { Package, Users, ShoppingCart, LogOut, Plus, Edit2, Trash2, X, Upload } from "lucide-react";
+import { Package, Users, ShoppingCart, LogOut, Plus, Edit2, Trash2, X, Upload, ImageIcon, Menu } from "lucide-react";
 import { NexusLogo } from "@/components/NexusLogo";
 
 export default function DashboardPage() {
@@ -15,6 +15,9 @@ export default function DashboardPage() {
   const [activeTab, setActiveTab] = useState<"products" | "orders" | "users">("products");
   const [showAddModal, setShowAddModal] = useState(false);
   const [newProduct, setNewProduct] = useState({ title: "", price: "", desc: "", image: "" });
+  const [uploading, setUploading] = useState(false);
+  const [imagePreview, setImagePreview] = useState<string | null>(null);
+  const [sidebarOpen, setSidebarOpen] = useState(false);
 
   // Data states
   const [products, setProducts] = useState<Product[]>([]);
@@ -90,10 +93,35 @@ export default function DashboardPage() {
     fetchData();
   };
 
+  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    // Show preview
+    const reader = new FileReader();
+    reader.onload = (ev) => setImagePreview(ev.target?.result as string);
+    reader.readAsDataURL(file);
+
+    // Upload file
+    setUploading(true);
+    const formData = new FormData();
+    formData.append("file", file);
+    try {
+      const res = await fetch("/api/upload", { method: "POST", body: formData });
+      if (res.ok) {
+        const data = await res.json();
+        setNewProduct(prev => ({ ...prev, image: data.url }));
+      }
+    } catch (err) {
+      console.error("Upload failed:", err);
+    }
+    setUploading(false);
+  };
+
   const handleCreateProduct = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newProduct.title || !newProduct.price) return;
-    
+
     await fetch("/api/products", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -107,9 +135,10 @@ export default function DashboardPage() {
         status: "active"
       })
     });
-    
+
     setShowAddModal(false);
     setNewProduct({ title: "", price: "", desc: "", image: "" });
+    setImagePreview(null);
     fetchData();
   };
 
@@ -157,14 +186,24 @@ export default function DashboardPage() {
 
   return (
     <div className="min-h-screen bg-black flex">
+      {/* Mobile sidebar overlay */}
+      {sidebarOpen && (
+        <div className="fixed inset-0 z-40 bg-black/60 backdrop-blur-sm lg:hidden" onClick={() => setSidebarOpen(false)} />
+      )}
+
       {/* Sidebar */}
-      <div className="w-64 border-r border-white/10 bg-white/[0.02] flex flex-col">
-        <div className="p-6 flex items-center gap-3">
-          <NexusLogo size={34} />
-          <div>
-            <h1 className="text-lg font-black leading-none">NEX<span className="text-[#ff8040]">US</span></h1>
-            <p className="text-xs text-white/40 capitalize mt-0.5">{currentUser.role} Dashboard</p>
+      <div className={`fixed inset-y-0 left-0 z-50 w-64 border-r border-white/10 bg-[#080808] flex flex-col transform transition-transform duration-300 lg:static lg:translate-x-0 ${sidebarOpen ? "translate-x-0" : "-translate-x-full"}`}>
+        <div className="p-6 flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            <NexusLogo size={34} />
+            <div>
+              <h1 className="text-lg font-black leading-none">NEX<span className="text-[#ff8040]">US</span></h1>
+              <p className="text-xs text-white/40 capitalize mt-0.5">{currentUser.role} Dashboard</p>
+            </div>
           </div>
+          <button onClick={() => setSidebarOpen(false)} className="lg:hidden p-2 rounded-xl hover:bg-white/5 text-white/40">
+            <X className="w-5 h-5" />
+          </button>
         </div>
         
         <div className="flex-1 px-4 flex flex-col gap-2">
@@ -207,7 +246,18 @@ export default function DashboardPage() {
       </div>
 
       {/* Main Content */}
-      <div className="flex-1 overflow-auto p-8">
+      <div className="flex-1 overflow-auto p-4 sm:p-6 lg:p-8">
+        {/* Mobile header */}
+        <div className="lg:hidden flex items-center gap-3 mb-6">
+          <button onClick={() => setSidebarOpen(true)} className="p-2 rounded-xl bg-white/5 hover:bg-white/10 text-white/60">
+            <Menu className="w-5 h-5" />
+          </button>
+          <div className="flex items-center gap-2">
+            <NexusLogo size={24} />
+            <span className="text-sm font-black">NEX<span className="text-[#ff8040]">US</span></span>
+          </div>
+        </div>
+
         <div className="max-w-6xl mx-auto">
           {/* Products Tab */}
           {activeTab === "products" && currentUser.role !== "buyer" && (
@@ -372,9 +422,24 @@ export default function DashboardPage() {
                     className="w-full px-4 py-3 rounded-xl bg-white/[0.04] border border-white/10 focus:border-[#ff8040] focus:outline-none transition-colors resize-none" />
                 </div>
                 <div>
-                  <label className="text-xs font-bold text-white/50 uppercase tracking-wider mb-2 block">Image URL (Optional)</label>
-                  <input type="url" value={newProduct.image} onChange={e => setNewProduct({...newProduct, image: e.target.value})} placeholder="https://..."
-                    className="w-full px-4 py-3 rounded-xl bg-white/[0.04] border border-white/10 focus:border-[#ff8040] focus:outline-none transition-colors" />
+                  <label className="text-xs font-bold text-white/50 uppercase tracking-wider mb-2 block">Image</label>
+                  <div className="relative">
+                    {imagePreview ? (
+                      <div className="relative w-full h-40 rounded-xl overflow-hidden border border-white/10 mb-2">
+                        <img src={imagePreview} alt="Preview" className="w-full h-full object-cover" />
+                        <button type="button" onClick={() => { setImagePreview(null); setNewProduct(prev => ({ ...prev, image: "" })); }} className="absolute top-2 right-2 p-1.5 rounded-lg bg-black/60 hover:bg-black/80 text-white/60 hover:text-white">
+                          <X className="w-4 h-4" />
+                        </button>
+                      </div>
+                    ) : (
+                      <label className="flex flex-col items-center justify-center w-full h-32 rounded-xl border-2 border-dashed border-white/10 hover:border-[#ff8040]/40 bg-white/[0.02] cursor-pointer transition-colors mb-2">
+                        <ImageIcon className="w-8 h-8 text-white/20 mb-2" />
+                        <span className="text-xs text-white/40">{uploading ? "Загрузка..." : "Нажмите для загрузки фото"}</span>
+                        <span className="text-[10px] text-white/20 mt-1">JPG, PNG, GIF, WebP (max 5MB)</span>
+                        <input type="file" accept="image/*" onChange={handleFileChange} className="hidden" />
+                      </label>
+                    )}
+                  </div>
                 </div>
                 <div className="mt-4 pt-4 border-t border-white/10 flex justify-end gap-3">
                   <button type="button" onClick={() => setShowAddModal(false)} className="px-6 py-3 rounded-xl font-bold border border-white/10 hover:bg-white/5 transition-colors">Cancel</button>
